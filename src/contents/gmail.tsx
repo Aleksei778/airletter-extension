@@ -1,15 +1,16 @@
 import { styles as styleText } from "~src/ui/styles"
 import type { PlasmoCSConfig, PlasmoGetInlineAnchorList, PlasmoGetStyle } from "plasmo"
-import React, { useRef, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 
 import { AirletterButton } from "~src/components/AirletterButton"
 import { FormatPopover } from "~src/components/FormatPopover"
-import { MIN_SEND_INTERVAL_SECONDS, SchedulePopover } from "~src/components/SchedulePopover"
+import { SchedulePopover } from "~src/components/SchedulePopover"
 import { toast } from "~src/lib/bus"
 import { siteLink } from "~src/lib/config"
 import { showError } from "~src/lib/errors"
 import { formatDateTime, locale, t } from "~src/lib/i18n"
 import { send, type AttachmentPayload } from "~src/lib/messages"
+import { loadPause, MIN_SEND_INTERVAL_SECONDS, savePause } from "~src/lib/prefs"
 import { buildBody, InlineTooLarge, type BodyMode } from "~src/services/body"
 import {
   closeComposeWindow,
@@ -41,6 +42,7 @@ export default function ComposeActions() {
   const containerRef = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
   const [intervalSeconds, setIntervalSeconds] = useState(MIN_SEND_INTERVAL_SECONDS)
+  const intervalTouched = useRef(false)
   // the schedule belongs to this compose window only
   const [schedule, setSchedule] = useState<Schedule>({
     date: "",
@@ -48,6 +50,24 @@ export default function ComposeActions() {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
   })
   const [mode, setMode] = useState<BodyMode>("rich")
+
+  useEffect(() => {
+    loadPause()
+      .then((seconds) => {
+        if (!intervalTouched.current) setIntervalSeconds(seconds)
+      })
+      .catch(() => {
+        // Use the default when extension storage is unavailable.
+      })
+  }, [])
+
+  const changeInterval = (seconds: number) => {
+    intervalTouched.current = true
+    setIntervalSeconds(seconds)
+    void savePause(seconds).catch(() => {
+      // The selection still applies to this compose window.
+    })
+  }
 
   const start = async () => {
     const el = containerRef.current && findComposeWindow(containerRef.current)
@@ -121,7 +141,7 @@ export default function ComposeActions() {
         value={schedule}
         onChange={setSchedule}
         intervalSeconds={intervalSeconds}
-        onIntervalChange={setIntervalSeconds}
+        onIntervalChange={changeInterval}
       />
     </div>
   )

@@ -1,13 +1,12 @@
 import React from "react"
 
 import { formatDateTime, t } from "~src/lib/i18n"
+import { MAX_SEND_INTERVAL_SECONDS, MIN_SEND_INTERVAL_SECONDS } from "~src/lib/prefs"
 import { TIMEZONES } from "~src/lib/timezones"
 import type { Schedule } from "~src/types"
 import { ClockIcon } from "~src/ui/icons"
 import { usePopover } from "~src/ui/usePopover"
 
-export const MIN_SEND_INTERVAL_SECONDS = 8
-const MAX_SEND_INTERVAL_SECONDS = 60
 const intervalOptions = Array.from(
   { length: MAX_SEND_INTERVAL_SECONDS - MIN_SEND_INTERVAL_SECONDS + 1 },
   (_, index) => MIN_SEND_INTERVAL_SECONDS + index
