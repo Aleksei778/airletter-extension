@@ -7,6 +7,8 @@ const ru = {
   schedule: {
     button: "Расписание",
     title: "Расписание",
+    interval: "Пауза между письмами",
+    seconds: (n: number) => `${n} с`,
     date: "Дата",
     time: "Время",
     timezone: "Часовой пояс",
@@ -101,6 +103,8 @@ const en: Dict = {
   schedule: {
     button: "Schedule",
     title: "Schedule",
+    interval: "Pause between emails",
+    seconds: (n: number) => `${n} sec`,
     date: "Date",
     time: "Time",
     timezone: "Timezone",

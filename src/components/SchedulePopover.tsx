@@ -6,16 +6,29 @@ import type { Schedule } from "~src/types"
 import { ClockIcon } from "~src/ui/icons"
 import { usePopover } from "~src/ui/usePopover"
 
-type Props = { value: Schedule; onChange: (value: Schedule) => void }
+export const MIN_SEND_INTERVAL_SECONDS = 8
+const MAX_SEND_INTERVAL_SECONDS = 60
+const intervalOptions = Array.from(
+  { length: MAX_SEND_INTERVAL_SECONDS - MIN_SEND_INTERVAL_SECONDS + 1 },
+  (_, index) => MIN_SEND_INTERVAL_SECONDS + index
+)
 
-/** Clock button next to Airletter with a date/time/timezone popover */
-export function SchedulePopover({ value, onChange }: Props) {
+type Props = {
+  value: Schedule
+  onChange: (value: Schedule) => void
+  intervalSeconds: number
+  onIntervalChange: (value: number) => void
+}
+
+/** Clock button next to Airletter with the sending schedule and interval */
+export function SchedulePopover({ value, onChange, intervalSeconds, onIntervalChange }: Props) {
   const { ref, open, toggle } = usePopover<HTMLDivElement>()
   const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const isSet = Boolean(value.date && value.time)
+  const isScheduled = Boolean(value.date && value.time)
+  const isSet = isScheduled || intervalSeconds !== MIN_SEND_INTERVAL_SECONDS
   const set = (patch: Partial<Schedule>) => onChange({ ...value, ...patch })
 
-  const preview = isSet ? previewLocal(value) : null
+  const preview = isScheduled ? previewLocal(value) : null
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
@@ -23,7 +36,7 @@ export function SchedulePopover({ value, onChange }: Props) {
         className={`al-round-btn ${isSet ? "is-set" : ""}`}
         aria-expanded={open}
         aria-label={t.schedule.button}
-        title={isSet && preview ? t.schedule.at(preview) : t.schedule.button}
+        title={preview ? t.schedule.at(preview) : t.schedule.button}
         onClick={toggle}>
         <ClockIcon />
       </button>
@@ -32,6 +45,21 @@ export function SchedulePopover({ value, onChange }: Props) {
         <div className="al-root al-panel al-popover up" role="dialog" aria-label={t.schedule.title}>
           <p className="al-title">{t.schedule.title}</p>
 
+          <label className="al-field">
+            <span className="al-label">{t.schedule.interval}</span>
+            <select
+              className="al-input"
+              value={intervalSeconds}
+              onChange={(e) => onIntervalChange(Number(e.target.value))}>
+              {intervalOptions.map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {t.schedule.seconds(seconds)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <hr className="al-divider" />
           <div className="al-row">
             <label className="al-field">
               <span className="al-label">{t.schedule.date}</span>
@@ -57,8 +85,9 @@ export function SchedulePopover({ value, onChange }: Props) {
             </select>
           </label>
 
-          <hr className="al-divider" />
-          <p className="al-text">{preview ? t.schedule.at(preview) : t.schedule.now}</p>
+          <p className="al-text" style={{ marginTop: 14 }}>
+            {preview ? t.schedule.at(preview) : t.schedule.now}
+          </p>
           {(value.date || value.time) && (
             <button className="al-link" style={{ marginTop: 12 }} onClick={() => set({ date: "", time: "" })}>
               {t.schedule.clear}

@@ -4,14 +4,20 @@ import React, { useRef, useState } from "react"
 
 import { AirletterButton } from "~src/components/AirletterButton"
 import { FormatPopover } from "~src/components/FormatPopover"
-import { SchedulePopover } from "~src/components/SchedulePopover"
+import { MIN_SEND_INTERVAL_SECONDS, SchedulePopover } from "~src/components/SchedulePopover"
 import { toast } from "~src/lib/bus"
 import { siteLink } from "~src/lib/config"
 import { showError } from "~src/lib/errors"
 import { formatDateTime, locale, t } from "~src/lib/i18n"
 import { send, type AttachmentPayload } from "~src/lib/messages"
 import { buildBody, InlineTooLarge, type BodyMode } from "~src/services/body"
-import { findComposeWindow, findSendRows, readAttachmentLinks, readDraft } from "~src/services/gmail"
+import {
+  closeComposeWindow,
+  findComposeWindow,
+  findSendRows,
+  readAttachmentLinks,
+  readDraft
+} from "~src/services/gmail"
 import type { Schedule } from "~src/types"
 
 export const config: PlasmoCSConfig = {
@@ -34,6 +40,7 @@ export const getInlineAnchorList: PlasmoGetInlineAnchorList = async () =>
 export default function ComposeActions() {
   const containerRef = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
+  const [intervalSeconds, setIntervalSeconds] = useState(MIN_SEND_INTERVAL_SECONDS)
   // the schedule belongs to this compose window only
   const [schedule, setSchedule] = useState<Schedule>({
     date: "",
@@ -85,6 +92,7 @@ export default function ComposeActions() {
           format: body.format,
           locale,
           attachments: [...attachments, ...body.inline],
+          send_interval_seconds: intervalSeconds,
           ...schedule
         }
       })
@@ -97,6 +105,7 @@ export default function ComposeActions() {
         text: text + (res.skipped.length ? t.compose.skipped(res.skipped.length) : ""),
         action: { label: t.compose.progress, href: siteLink("/dashboard") }
       })
+      closeComposeWindow(el)
     } catch (e) {
       showError(e)
     } finally {
@@ -108,7 +117,12 @@ export default function ComposeActions() {
     <div ref={containerRef} className="al-root" lang={locale} style={{ display: "flex", alignItems: "center", gap: 6 }}>
       <AirletterButton busy={busy} onClick={start} />
       <FormatPopover value={mode} onChange={setMode} />
-      <SchedulePopover value={schedule} onChange={setSchedule} />
+      <SchedulePopover
+        value={schedule}
+        onChange={setSchedule}
+        intervalSeconds={intervalSeconds}
+        onIntervalChange={setIntervalSeconds}
+      />
     </div>
   )
 }

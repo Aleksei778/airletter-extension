@@ -27,6 +27,7 @@ export type CampaignPayload = {
   locale: "ru" | "en"
   recipients: string[]
   attachments: AttachmentPayload[]
+  send_interval_seconds: number
   // empty = send now; otherwise local date/time in the given IANA timezone
   date: string
   time: string
