@@ -6,6 +6,7 @@ import { getList, listChipRecipient, parseListChip } from "./lists"
 const SEL = {
   composeButton: ".T-I.T-I-KE.L3",
   composeWindow: ".AD, .M9, [data-compose-id]",
+  closeComposeButton: ".Hm .Ha, .Hm > img:nth-of-type(3)",
   sendButton: ".T-I.J-J5-Ji.aoO.v7.T-I-atl.L3",
   recipientInput: ".agP.aFw",
   recipientChips: ".afV[data-hovercard-id], div[peoplekit-id][data-hovercard-id]",
@@ -22,7 +23,9 @@ export type AttachmentLink = { url: string; filename: string }
 
 /** Finds the compose window that contains the element (our inline button) */
 export function findComposeWindow(el: Element): HTMLElement | null {
-  const direct = el.closest<HTMLElement>(SEL.composeWindow)
+  const root = el.getRootNode()
+  const anchor = root instanceof ShadowRoot ? root.host : el
+  const direct = anchor.closest<HTMLElement>(SEL.composeWindow)
   if (direct) return direct
 
   // content-script UI is mounted next to the send button, possibly outside
@@ -78,6 +81,17 @@ export async function openComposeWindow(): Promise<HTMLElement | null> {
     if (w) return w
   }
   return null
+}
+
+/** Clicks Gmail's Save & Close button for this draft. */
+export function closeComposeWindow(compose: HTMLElement) {
+  if (!compose.isConnected) return
+
+  const composeRoot = compose.closest(".AD") ?? compose
+  const close =
+    composeRoot.querySelector<HTMLElement>(SEL.closeComposeButton) ??
+    composeRoot.closest('[role="dialog"]')?.querySelector<HTMLElement>(SEL.closeComposeButton)
+  close?.click()
 }
 
 /** Reads recipients (with imported lists expanded), subject and the body as HTML and as text */
