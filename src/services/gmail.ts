@@ -91,7 +91,12 @@ export function closeComposeWindow(compose: HTMLElement) {
   const close =
     composeRoot.querySelector<HTMLElement>(SEL.closeComposeButton) ??
     composeRoot.closest('[role="dialog"]')?.querySelector<HTMLElement>(SEL.closeComposeButton)
-  close?.click()
+  if (!close) return
+
+  // Gmail handles the mouse sequence on some compose headers.
+  for (const type of ["mousedown", "mouseup", "click"]) {
+    close.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }))
+  }
 }
 
 /** Reads recipients (with imported lists expanded), subject and the body as HTML and as text */
