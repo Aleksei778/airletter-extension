@@ -1,5 +1,5 @@
 import { toast } from "./bus"
-import { siteLink } from "./config"
+import { GMAIL_CONNECT_URL, siteLink } from "./config"
 import { t } from "./i18n"
 import { ExtensionError } from "./messages"
 
@@ -9,8 +9,9 @@ export function showError(e: unknown) {
 
   switch (code) {
     case "unauthorized":
-    case "reauth_required":
       return toast({ kind: "error", text: t.errors[code], action: { label: t.errors.signIn, login: true } })
+    case "reauth_required":
+      return toast({ kind: "error", text: t.errors[code], action: { label: t.account.connectGmail, href: GMAIL_CONNECT_URL } })
     case "no_subscription":
     case "paid_plan_required":
       return toast({

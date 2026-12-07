@@ -1,7 +1,7 @@
 import { ExtensionError, type Request, type Response, type ResponseData } from "~src/lib/messages"
 
 import { account, fetchAttachment, parseSheet, startCampaign } from "./api"
-import { isSignedIn, login, logout } from "./auth"
+import { authStatus, login, logout } from "./auth"
 import { openPicker } from "./picker"
 
 type Handlers = {
@@ -12,7 +12,7 @@ type Handlers = {
 }
 
 const handlers: Handlers = {
-  AUTH_STATUS: async () => ({ signedIn: await isSignedIn() }),
+  AUTH_STATUS: authStatus,
   LOGIN: async () => {
     await login()
     return { signedIn: true }
@@ -47,7 +47,9 @@ chrome.runtime.onMessage.addListener((req: Request, sender, sendResponse) => {
         e instanceof ExtensionError
           ? { code: e.code, message: e.message }
           : { code: "unknown" as const, message: String(e) }
-      if (error.code === "unknown" || error.code === "network") console.error("[Airletter]", req.type, e)
+      if (error.code === "unknown" || error.code === "network" || error.code === "signin_failed") {
+        console.error("[Airletter]", req.type, e)
+      }
       sendResponse({ ok: false, error })
     })
 

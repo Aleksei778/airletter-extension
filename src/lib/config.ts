@@ -4,3 +4,4 @@ export const SITE_URL = (process.env.PLASMO_PUBLIC_SITE_URL ?? "http://localhost
 export const API_URL = `${SITE_URL}/api`
 
 export const siteLink = (path: string) => `${SITE_URL}${path}`
+export const GMAIL_CONNECT_URL = `${API_URL}/integrations/google/connect?consent=1`

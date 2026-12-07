@@ -8,9 +8,6 @@ import { PlaneMark } from "~src/ui/icons"
 
 injectFonts()
 
-// errors in the popup are shown inline by AccountCard's state; no toasts here
-const ignore = (e: unknown) => console.error("[Airletter]", e)
-
 export default function Popup() {
   return (
     <div className="al-root" lang={locale} style={{ width: 340, padding: 24, background: "#000", color: "#fff" }}>
@@ -21,7 +18,7 @@ export default function Popup() {
         <span style={{ fontFamily: "var(--head)", fontWeight: 500, fontSize: 15, letterSpacing: "-0.02em" }}>airletter</span>
       </div>
 
-      <AccountCard onError={ignore} />
+      <AccountCard />
 
       <hr className="al-divider" style={{ margin: "22px 0 14px" }} />
       <a className="al-link" href="https://mail.google.com/" target="_blank" rel="noopener">
