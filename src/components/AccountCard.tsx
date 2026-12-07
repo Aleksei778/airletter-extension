@@ -1,41 +1,49 @@
 import React, { useCallback, useEffect, useState } from "react"
 
-import { siteLink } from "~src/lib/config"
-import { showError } from "~src/lib/errors"
+import { GMAIL_CONNECT_URL, siteLink } from "~src/lib/config"
 import { t } from "~src/lib/i18n"
-import { ExtensionError, send, type Account } from "~src/lib/messages"
+import { ExtensionError, send, type Account, type ErrorCode } from "~src/lib/messages"
 import { ArrowIcon } from "~src/ui/icons"
 
-type State = { kind: "loading" } | { kind: "signedOut" } | { kind: "ready"; account: Account }
+type State = { kind: "loading" } | { kind: "signedOut" } | { kind: "error" } | { kind: "ready"; account: Account }
 
 /** Sign-in state, plan and today's usage; used in the Gmail toolbar and the popup */
-export function AccountCard({ onError = showError }: { onError?: (e: unknown) => void }) {
+export function AccountCard() {
   const [state, setState] = useState<State>({ kind: "loading" })
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<ErrorCode>()
 
   const load = useCallback(async () => {
     try {
-      const { signedIn } = await send({ type: "AUTH_STATUS" })
-      if (!signedIn) return setState({ kind: "signedOut" })
+      const { signedIn, loginError } = await send({ type: "AUTH_STATUS" })
+      if (!signedIn) {
+        setError(loginError)
+        setState({ kind: "signedOut" })
+        return
+      }
       setState({ kind: "ready", account: await send({ type: "ACCOUNT" }) })
+      setError(undefined)
     } catch (e) {
-      if (e instanceof ExtensionError && e.code === "unauthorized") return setState({ kind: "signedOut" })
-      setState({ kind: "signedOut" })
-      onError(e)
+      const code = e instanceof ExtensionError ? e.code : "unknown"
+      setError(code === "unauthorized" ? undefined : code)
+      setState({ kind: code === "unauthorized" ? "signedOut" : "error" })
     }
-  }, [onError])
+  }, [])
 
   useEffect(() => {
     load()
+    window.addEventListener("focus", load)
+    return () => window.removeEventListener("focus", load)
   }, [load])
 
   const run = (fn: () => Promise<unknown>) => async () => {
     setBusy(true)
+    setError(undefined)
     try {
       await fn()
       await load()
     } catch (e) {
-      onError(e)
+      setError(e instanceof ExtensionError ? e.code : "unknown")
     } finally {
       setBusy(false)
     }
@@ -45,6 +53,23 @@ export function AccountCard({ onError = showError }: { onError?: (e: unknown) =>
     return <span className="al-pulse" style={{ color: "#fff" }} />
   }
 
+  const alert = error && (
+    <p className="al-text" role="alert" style={{ marginTop: 12 }}>
+      {t.errors[error]}
+    </p>
+  )
+
+  if (state.kind === "error") {
+    return (
+      <div>
+        {alert}
+        <button className="al-btn" style={{ marginTop: 12 }} onClick={load}>
+          {t.account.retry}
+        </button>
+      </div>
+    )
+  }
+
   if (state.kind === "signedOut") {
     return (
       <div>
@@ -52,6 +77,7 @@ export function AccountCard({ onError = showError }: { onError?: (e: unknown) =>
         <p className="al-text" style={{ marginTop: 12 }}>
           {t.account.signInText}
         </p>
+        {alert}
         <button className="al-btn" style={{ marginTop: 22 }} disabled={busy} onClick={run(() => send({ type: "LOGIN" }))}>
           {t.account.signIn} <ArrowIcon />
         </button>
@@ -68,6 +94,12 @@ export function AccountCard({ onError = showError }: { onError?: (e: unknown) =>
       <p className="al-small" style={{ marginTop: 4 }}>
         {a.email}
       </p>
+
+      {!a.gmailConnected && (
+        <a className="al-btn" style={{ marginTop: 16 }} href={GMAIL_CONNECT_URL} target="_blank" rel="noopener">
+          {t.account.connectGmail} <ArrowIcon />
+        </a>
+      )}
 
       <hr className="al-divider" />
 
@@ -109,6 +141,7 @@ export function AccountCard({ onError = showError }: { onError?: (e: unknown) =>
       <button className="al-link" style={{ marginTop: 16 }} disabled={busy} onClick={run(() => send({ type: "LOGOUT" }))}>
         {t.account.signOut}
       </button>
+      {alert}
     </div>
   )
 }

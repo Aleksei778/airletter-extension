@@ -59,13 +59,15 @@ type SubscriptionResponse = {
 }
 
 export async function account(): Promise<Account> {
-  const [me, sub] = await Promise.all([
+  const [me, sub, gmail] = await Promise.all([
     request<MeResponse>("/me"),
-    request<SubscriptionResponse>("/subscription/current")
+    request<SubscriptionResponse>("/subscription/current"),
+    request<{ connected: boolean }>("/integrations/google")
   ])
   return {
     email: me.email,
     firstName: me.first_name,
+    gmailConnected: gmail.connected,
     plan: sub.plan,
     planEndsAt: sub.end_at,
     dailyLimit: sub.daily_limit,

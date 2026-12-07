@@ -4,6 +4,7 @@
 export type Account = {
   email: string
   firstName: string
+  gmailConnected: boolean
   plan: "trial" | "standard" | "premium" | null
   planEndsAt: string | null
   dailyLimit: number
@@ -48,7 +49,7 @@ export type Request =
   | { type: "FETCH_ATTACHMENT"; url: string }
 
 export type ResponseData = {
-  AUTH_STATUS: { signedIn: boolean }
+  AUTH_STATUS: { signedIn: boolean; loginError?: ErrorCode }
   LOGIN: { signedIn: true }
   LOGOUT: { signedIn: false }
   ACCOUNT: Account
@@ -71,7 +72,8 @@ export type ErrorCode =
   | "not_gmail" // the account's email is not a Gmail mailbox
   | "google_account_mismatch" // the Google account is not the user's sign-up email
   | "google_account_taken" // the Google account is bound to another user
-  | "signin_failed" // the sign-in page could not be loaded
+  | "signin_failed" // the sign-in flow could not complete
+  | "invalid_state" // the sign-in callback is stale or does not match the request
   | "network"
   | "unknown"
 

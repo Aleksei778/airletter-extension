@@ -6,6 +6,7 @@ import { ExtensionError, type ErrorCode } from "~src/lib/messages"
 // survive restarts, so it goes to local storage. Only this worker reads them.
 const ACCESS_KEY = "access_token"
 const REFRESH_KEY = "refresh_token"
+const LOGIN_ERROR_KEY = "login_error"
 
 type TokenPair = { access_jwt_token: string; refresh_jwt_token: string }
 
@@ -27,20 +28,37 @@ async function getRefreshToken(): Promise<string | undefined> {
   return (await chrome.storage.local.get(REFRESH_KEY))[REFRESH_KEY] as string | undefined
 }
 
-export async function isSignedIn(): Promise<boolean> {
-  return Boolean(await getRefreshToken())
+export async function authStatus() {
+  const signedIn = Boolean(await getRefreshToken())
+  if (signedIn) return { signedIn }
+
+  const stored = await chrome.storage.session.get(LOGIN_ERROR_KEY)
+  const loginError = stored[LOGIN_ERROR_KEY] as ErrorCode | undefined
+  return { signedIn, loginError }
 }
 
-/**
- * Sign-in in a web auth window: the user signs in on the website (email and
- * password), connects Gmail if it is not connected yet, and the
- * backend redirects to https://<id>.chromiumapp.org/callback with a one-time
- * code (never the JWTs), which is exchanged for tokens. Our own `state`
- * protects against a response that we did not ask for.
- */
-export async function login(): Promise<void> {
+let signingIn: Promise<void> | null = null
+
+export function login(): Promise<void> {
+  signingIn ??= (async () => {
+    await chrome.storage.session.remove(LOGIN_ERROR_KEY)
+    try {
+      await signIn()
+    } catch (e) {
+      // The toolbar popup closes when Chrome opens the sign-in window.
+      await chrome.storage.session.set({ [LOGIN_ERROR_KEY]: e instanceof ExtensionError ? e.code : "unknown" })
+      throw e
+    }
+  })().finally(() => {
+    signingIn = null
+  })
+  return signingIn
+}
+
+/** Signs in on the website, then exchanges the one-time callback code for tokens. */
+async function signIn(): Promise<void> {
   const state = crypto.randomUUID()
-  const url = `${API_URL}/auth/extension/start?state=${state}`
+  const url = `${API_URL}/auth/extension/start?${new URLSearchParams({ state, account_only: "1" })}`
 
   let redirect: string | undefined
   try {
@@ -54,31 +72,42 @@ export async function login(): Promise<void> {
     const closed = /did not approve|closed/i.test(message)
     throw new ExtensionError(closed ? "access_denied" : "signin_failed", message)
   }
-  if (!redirect) throw new ExtensionError("unknown", "No redirect from sign-in")
+  if (!redirect) throw new ExtensionError("signin_failed", "No redirect from sign-in")
 
   const params = new URL(redirect).searchParams
-  if (params.get("state") !== state) throw new ExtensionError("unknown", "State mismatch")
+  if (params.get("state") !== state) throw new ExtensionError("invalid_state", "State mismatch")
 
   const error = params.get("error")
   if (error) {
-    const known: ErrorCode[] = ["missing_scopes", "access_denied", "not_gmail", "google_account_mismatch", "google_account_taken"]
-    const code: ErrorCode = known.includes(error as ErrorCode) ? (error as ErrorCode) : "unknown"
+    const known: ErrorCode[] = [
+      "missing_scopes", "access_denied", "invalid_state", "not_gmail", "google_account_mismatch", "google_account_taken"
+    ]
+    const code: ErrorCode = known.includes(error as ErrorCode) ? (error as ErrorCode) : "signin_failed"
     throw new ExtensionError(code, error)
   }
 
+  const code = params.get("code")
+  if (!code) throw new ExtensionError("signin_failed", "No login code in callback")
   const res = await fetch(`${API_URL}/auth/exchange`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code: params.get("code") })
+    body: JSON.stringify({ code })
   })
-  if (!res.ok) throw new ExtensionError("unknown", `Code exchange failed: ${res.status}`)
+  if (!res.ok) {
+    throw new ExtensionError(res.status === 401 ? "invalid_state" : "signin_failed", `Code exchange failed: ${res.status}`)
+  }
+  const pair: TokenPair = await res.json()
+  if (!pair.access_jwt_token || !pair.refresh_jwt_token) {
+    throw new ExtensionError("signin_failed", "Login code exchange did not return both tokens")
+  }
 
-  await saveTokens(await res.json())
+  await saveTokens(pair)
 }
 
 export async function logout(): Promise<void> {
   const refresh = await getRefreshToken()
   await clearTokens()
+  await chrome.storage.session.remove(LOGIN_ERROR_KEY)
   if (refresh) {
     // best effort: revoke the refresh token on the server
     await fetch(`${API_URL}/auth/logout`, {
